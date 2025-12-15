@@ -1,0 +1,11 @@
+installation:
+  version: 6.0.0-alpha.16
+  installDate: '2025-12-15T23:25:10.874Z'
+  lastUpdated: '2025-12-15T23:25:10.874Z'
+modules:
+  - core
+  - bmb
+  - bmm
+customModules: []
+ides:
+  - roo

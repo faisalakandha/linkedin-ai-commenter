@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "AI LinkedIn Auto-Commenter",
+  "version": "1.0.0",
+  "description": "An AI-powered Chrome extension that generates relevant comments for LinkedIn posts",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+ "host_permissions": [
+    "https://www.linkedin.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.linkedin.com/*"],
+      "js": ["src/content.js"],
+      "css": ["src/content.css"]
+    }
+  ],
+  "action": {
+    "default_popup": "src/popup.html",
+    "default_title": "AI LinkedIn Commenter"
+  },
+  "options_page": "src/options.html",
+  "icons": {
+    "16": "assets/icon16.png",
+    "48": "assets/icon48.png",
+    "128": "assets/icon128.png"
+  }
+}

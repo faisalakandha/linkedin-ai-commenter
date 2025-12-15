@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI LinkedIn Commenter</title>
+  <style>
+    body {
+      width: 300px;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+      margin: 0;
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    
+    .logo {
+      font-size: 24px;
+      color: #0077b5;
+      margin-bottom: 5px;
+    }
+    
+    .title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #333;
+      margin: 0;
+    }
+    
+    .status {
+      text-align: center;
+      padding: 10px;
+      margin: 15px 0;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    
+    .status.active {
+      background-color: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    
+    .status.inactive {
+      background-color: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+    
+    .button-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    
+    .btn {
+      padding: 10px 15px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      text-align: center;
+      display: block;
+    }
+    
+    .btn-primary {
+      background-color: #0077b5;
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      background-color: #005a87;
+    }
+    
+    .btn-outline {
+      background-color: transparent;
+      color: #0077b5;
+      border: 1px solid #0077b5;
+    }
+    
+    .btn-outline:hover {
+      background-color: #f0f7ff;
+    }
+    
+    .footer {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 12px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">💬</div>
+    <h1 class="title">AI LinkedIn Commenter</h1>
+  </div>
+  
+  <div id="status" class="status active">
+    Extension is active
+  </div>
+  
+  <div class="button-group">
+    <a href="options.html" class="btn btn-primary" target="_blank">Configure API Key</a>
+    <a href="https://linkedin.com" class="btn btn-outline" target="_blank">Go to LinkedIn</a>
+  </div>
+  
+  <div class="footer">
+    v1.0.0
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
