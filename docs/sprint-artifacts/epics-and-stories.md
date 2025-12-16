@@ -54,7 +54,7 @@ As a user, I want to select different tones for my comments so that I can match 
   - Provides options for Friendly, Casual, or Direct comment tones
   - Accurate tone matching in generated comments
   - UI includes tone selection dropdown or button group
-
+ 
 ## Epic 3: User Interface Development
 **Description:** Design and implement all user-facing interfaces including the injected UI, options page, and popup interface.
 

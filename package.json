@@ -1,11 +1,26 @@
 {
-  "name": "ai-chrome-extension",
+  "name": "ai-linkedin-auto-commenter",
   "version": "1.0.0",
+  "description": "An AI-powered Chrome extension that generates relevant comments for LinkedIn posts",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "echo \"Build process would occur here\"",
+    "lint": "echo \"Linting would occur here\"",
+    "dev": "echo \"Development mode would start here\"",
+    "zip": "powershell Compress-Archive -Path ./src,./manifest.json,./assets -DestinationPath extension.zip"
   },
-  "author": "",
-  "license": "ISC",
-  "description": ""
+  "keywords": [
+    "chrome-extension",
+    "linkedin",
+    "ai",
+    "automation",
+    "comments"
+  ],
+  "author": "AI LinkedIn Auto-Commenter Team",
+  "license": "MIT",
+  "devDependencies": {
+    "web-ext": "^7.0.0",
+    "jshint": "^2.13.6"
+  }
 }

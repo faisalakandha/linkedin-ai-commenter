@@ -6,9 +6,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const testButton = document.getElementById('testButton');
   const statusMessage = document.getElementById('statusMessage');
   const optionsForm = document.getElementById('optionsForm');
+  const validationIndicator = document.getElementById('validationIndicator');
   
   // Load saved API key when the page loads
   loadSavedApiKey();
+  
+  // Add real-time validation as user types
+  apiKeyInput.addEventListener('input', () => {
+    validateAndIndicateApiKey(apiKeyInput.value);
+  });
   
   // Save API key when form is submitted
   optionsForm.addEventListener('submit', (e) => {
@@ -21,13 +27,41 @@ document.addEventListener('DOMContentLoaded', () => {
     testApiKey();
   });
   
+  // Function to validate API key format
+  function validateApiKeyFormat(apiKey) {
+    // OpenRouter API keys typically start with "sk-" and have a specific format
+    // Example: sk-or-v1- followed by alphanumeric characters
+    const apiKeyRegex = /^sk-[a-zA-Z0-9-]+$/;
+    return apiKeyRegex.test(apiKey);
+  }
+  
+  // Function to validate and show indicator for API key format
+  function validateAndIndicateApiKey(apiKeyValue) {
+    if (apiKeyValue.trim() === '') {
+      validationIndicator.innerHTML = '';
+      return;
+    }
+    
+    if (validateApiKeyFormat(apiKeyValue)) {
+      validationIndicator.innerHTML = '✓'; // Green checkmark
+      validationIndicator.style.color = '#28a745';
+    } else {
+      validationIndicator.innerHTML = '✗'; // Red X
+      validationIndicator.style.color = '#dc3545';
+    }
+  }
+  
   // Function to load saved API key from storage
   async function loadSavedApiKey() {
     try {
-      const result = await chrome.storage.local.get(['apiKey']);
-      if (result.apiKey) {
-        apiKeyInput.value = result.apiKey;
-        showStatus('API key loaded successfully', 'success');
+      const result = await chrome.runtime.sendMessage({ action: 'getApiKey' });
+      if (result.success && result.apiKey) {
+        // We don't display the full API key for security purposes
+        apiKeyInput.placeholder = 'API key is already saved (showing masked)';
+        apiKeyInput.value = ''; // Don't load the actual key for security
+        showStatus('API key is currently saved', 'success');
+      } else {
+        apiKeyInput.placeholder = 'Enter your OpenRouter API key';
       }
     } catch (error) {
       console.error('Error loading API key:', error);
@@ -44,6 +78,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     
+    // Validate API key format
+    if (!validateApiKeyFormat(apiKey)) {
+      showStatus('Invalid API key format. API keys should start with "sk-" followed by alphanumeric characters.', 'error');
+      return;
+    }
+    
     // Disable buttons during save
     saveButton.disabled = true;
     saveButton.textContent = 'Saving...';
@@ -56,7 +96,11 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       
       if (response.success) {
-        showStatus('API key saved successfully!', 'success');
+        showStatus('API key saved successfully and format validated!', 'success');
+        // Clear the input after successful save for security
+        apiKeyInput.value = '';
+        apiKeyInput.placeholder = 'API key is already saved (showing masked)';
+        validationIndicator.innerHTML = '';
       } else {
         throw new Error(response.error || 'Unknown error occurred');
       }
@@ -73,9 +117,27 @@ document.addEventListener('DOMContentLoaded', () => {
   // Function to test the API key
   async function testApiKey() {
     const apiKey = apiKeyInput.value.trim();
+    let testKey = apiKey;
     
     if (!apiKey) {
-      showStatus('Please enter an API key to test', 'error');
+      // If no key entered, try to get the saved key
+      try {
+        const result = await chrome.runtime.sendMessage({ action: 'getApiKey' });
+        if (result.success && result.apiKey) {
+          testKey = result.apiKey;
+        } else {
+          showStatus('No API key entered or saved to test', 'error');
+          return;
+        }
+      } catch (error) {
+        showStatus('No API key entered or saved to test', 'error');
+        return;
+      }
+    }
+    
+    // Validate the API key format first
+    if (!validateApiKeyFormat(testKey)) {
+      showStatus('Invalid API key format. API keys should start with "sk-" followed by alphanumeric characters.', 'error');
       return;
     }
     
@@ -92,7 +154,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const response = await chrome.runtime.sendMessage({
         action: 'generateComment',
         postContent: testPostContent,
-        tone: tone
+        tone: tone,
+        apiKey: testKey // Pass the API key to test specifically
       });
       
       if (response.success) {

@@ -1,27 +1,48 @@
 /* Styles for the AI LinkedIn Auto-Commenter UI */
 
+/* LinkedIn-inspired styling */
 .ai-commenter-ui {
-  margin: 10px 0;
+  margin: 8px 0;
   padding: 12px;
-  border: 1px solid #d0d0d0;
+  border: 1px solid #d6d7d7;
   border-radius: 8px;
-  background-color: #ffffff;
+  background-color: #f9f9f9;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.1);
+  max-width: 100%;
+}
+
+.ai-commenter-ui .ai-commenter-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .ai-commenter-ui select,
 .ai-commenter-ui button,
 .ai-commenter-ui input {
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 4px;
+  box-sizing: border-box;
 }
 
 .ai-commenter-ui .tone-selector {
   padding: 6px 8px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+  border: 1px solid #d6d7d7;
   background-color: white;
+  min-height: 30px;
+  color: #000000;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.ai-commenter-ui .tone-selector:focus {
+  outline: none;
+  border-color: #0077b5;
+  box-shadow: 0 0 0 2px rgba(0, 119, 181, 0.2);
 }
 
 .ai-commenter-ui .generate-btn {
@@ -29,26 +50,35 @@
   background-color: #0077b5;
   color: white;
   border: none;
-  border-radius: 4px;
   cursor: pointer;
   transition: background-color 0.2s;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .ai-commenter-ui .generate-btn:hover {
   background-color: #005a87;
+  transform: translateY(-1px);
 }
 
 .ai-commenter-ui .generate-btn:disabled {
-  background-color: #cccccc;
+  background-color: #cfcfcf;
   cursor: not-allowed;
+  transform: none;
 }
 
 .ai-commenter-ui .comment-output {
   flex: 1;
   padding: 6px 10px;
-  border: 1px solid #ccc;
+  border: 1px solid #d6d7d7;
   border-radius: 4px;
-  background-color: #fafafa;
+  background-color: white;
+  min-height: 30px;
+  min-width: 150px;
+  color: #000000;
+  cursor: text;
 }
 
 .ai-commenter-ui .comment-output:focus {
@@ -57,37 +87,82 @@
   box-shadow: 0 0 0 2px rgba(0, 119, 181, 0.2);
 }
 
+.ai-commenter-ui .comment-output:disabled {
+  background-color: #f0f0f0;
+  color: #666;
+}
+
 .ai-commenter-ui .insert-btn {
   padding: 6px 12px;
-  background-color: #28a745;
+  background-color: #0077b5;
   color: white;
   border: none;
-  border-radius: 4px;
   cursor: pointer;
   transition: background-color 0.2s;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .ai-commenter-ui .insert-btn:hover:not(:disabled) {
-  background-color: #218838;
+  background-color: #005a87;
+  transform: translateY(-1px);
 }
 
 .ai-commenter-ui .insert-btn:disabled {
-  background-color: #cccccc;
+  background-color: #cfcfcf;
   cursor: not-allowed;
+  transform: none;
 }
 
 .ai-commenter-ui .status-message {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 11px;
   color: #666;
+  padding: 4px 0;
+  min-height: 16px;
 }
 
-/* Make sure our UI doesn't interfere with LinkedIn's layout */
-.ai-commenter-ui button,
-.ai-commenter-ui select {
-  min-height: 30px;
+/* Responsive design for smaller screens */
+@media (max-width: 768px) {
+  .ai-commenter-ui .ai-commenter-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .ai-commenter-ui select,
+  .ai-commenter-ui button {
+    width: 100%;
+    margin-bottom: 5px;
+  }
+  
+  .ai-commenter-ui .comment-output {
+    width: 100%;
+    margin-bottom: 5px;
+  }
 }
 
-.ai-commenter-ui input {
-  min-height: 30px;
+/* Focus states for accessibility */
+.ai-commenter-ui select:focus,
+.ai-commenter-ui input:focus,
+.ai-commenter-ui button:focus {
+  outline: 2px solid #0077b5;
+  outline-offset: 1px;
+}
+
+/* LinkedIn-like button variations */
+.ai-commenter-ui .generate-btn.secondary {
+  background-color: #ffffff;
+  color: #0077b5;
+  border: 1px solid #0077b5;
+}
+
+.ai-commenter-ui .generate-btn.secondary:hover {
+  background-color: #f0f7ff;
+}
+
+/* Consistent spacing */
+.ai-commenter-ui .ai-commenter-controls > * {
+  margin: 0;
 }

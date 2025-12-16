@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Post Detection Test</title>
+    <link rel="stylesheet" href="../src/content.css">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f0f2f5;
+        }
+        
+        .test-container {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        
+        .feed-container {
+            background: white;
+            border: 1px solid #d6d7d7;
+            border-radius: 8px;
+            padding: 10px;
+            margin: 10px 0;
+        }
+        
+        .feed-shared-update-v2 {
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            background-color: #fafafa;
+        }
+        
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        
+        .test-pass {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        
+        .test-fail {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <h1>Dynamic Post Detection Test</h1>
+    
+    <div class="test-container">
+        <h2>Test Environment</h2>
+        <p>This page simulates the LinkedIn environment to test dynamic post detection functionality.</p>
+        <p>Open the browser console to see detailed test results.</p>
+        
+        <div id="test-results">
+            <h3>Test Results:</h3>
+            <div id="console-output"></div>
+        </div>
+    </div>
+    
+    <div class="test-container">
+        <h2>Simulated LinkedIn Feed</h2>
+        <div id="feed-container" class="feed-container">
+            <!-- Initial posts will be added here -->
+        </div>
+        
+        <button id="add-post-btn">Add New Post (Simulate Scroll)</button>
+        <button id="scan-posts-btn">Scan for New Posts</button>
+        <button id="run-all-tests-btn">Run All Tests</button>
+    </div>
+
+    <script src="test-dynamic-post-detection.js"></script>
+    
+    <script>
+        // Capture console output and display in the page
+        const originalLog = console.log;
+        const consoleOutput = document.getElementById('console-output');
+        
+        console.log = function(...args) {
+            // Call the original console.log
+            originalLog.apply(console, args);
+            
+            // Also add to the page display
+            const logEntry = document.createElement('div');
+            logEntry.className = 'test-result test-pass';
+            logEntry.textContent = args.join(' ');
+            consoleOutput.appendChild(logEntry);
+            
+            // Scroll to the bottom to see latest results
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        };
+        
+        // Add error logging as well
+        const originalError = console.error;
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            
+            const errorEntry = document.createElement('div');
+            errorEntry.className = 'test-result test-fail';
+            errorEntry.textContent = 'ERROR: ' + args.join(' ');
+            consoleOutput.appendChild(errorEntry);
+            
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        };
+        
+        // Button to add new posts (simulate infinite scroll)
+        document.getElementById('add-post-btn').addEventListener('click', function() {
+            const feedContainer = document.getElementById('feed-container');
+            const newPost = document.createElement('div');
+            newPost.className = 'feed-shared-update-v2';
+            newPost.setAttribute('data-id', `activity-${Date.now()}`);
+            newPost.innerHTML = `
+                <div class="update-components-actor__container">
+                    <h3>Simulated Post Title</h3>
+                    <p>This is a simulated LinkedIn post added dynamically at ${new Date().toLocaleTimeString()}.</p>
+                    <p>This post has meaningful content that should be detected by the dynamic post detection system.</p>
+                </div>
+            `;
+            
+            feedContainer.appendChild(newPost);
+            
+            // In a real scenario, the MutationObserver would detect this automatically
+            // For this test, we'll manually trigger the processing
+            if (window.DynamicPostDetectionTests) {
+                const commenter = new window.LinkedInAutoCommenter();
+                commenter.processNewElements(newPost);
+            }
+            
+            console.log(`Added new post at ${new Date().toLocaleTimeString()}`);
+        });
+        
+        // Button to scan for new posts
+        document.getElementById('scan-posts-btn').addEventListener('click', function() {
+            if (window.DynamicPostDetectionTests) {
+                const commenter = new window.LinkedInAutoCommenter();
+                commenter.scanForNewPosts();
+                console.log('Scanned for new posts');
+            }
+        });
+        
+        // Button to run all tests
+        document.getElementById('run-all-tests-btn').addEventListener('click', function() {
+            if (window.DynamicPostDetectionTests) {
+                console.log('=== Running Dynamic Post Detection Tests ===');
+                window.DynamicPostDetectionTests.runTests();
+            } else {
+                console.log('Tests not loaded yet. Please wait and try again.');
+            }
+        });
+        
+        // Add some initial posts to test with
+        window.addEventListener('load', function() {
+            const feedContainer = document.getElementById('feed-container');
+            
+            // Add initial posts
+            for (let i = 1; i <= 2; i++) {
+                const post = document.createElement('div');
+                post.className = 'feed-shared-update-v2';
+                post.setAttribute('data-id', `activity-initial-${i}`);
+                post.innerHTML = `
+                    <div class="update-components-actor__container">
+                        <h3>Initial Post ${i}</h3>
+                        <p>This is initial post ${i} for testing the post detection system.</p>
+                        <p>It has sufficient content to be recognized as a valid post.</p>
+                    </div>
+                `;
+                
+                feedContainer.appendChild(post);
+            }
+            
+            // After a delay, run the tests to ensure everything is loaded
+            setTimeout(() => {
+                if (window.DynamicPostDetectionTests) {
+                    console.log('=== Running Dynamic Post Detection Tests ===');
+                    window.DynamicPostDetectionTests.runTests();
+                }
+            }, 1000);
+        });
+    </script>
+</body>
+</html>

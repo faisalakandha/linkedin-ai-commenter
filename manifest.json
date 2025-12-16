@@ -5,10 +5,13 @@
   "description": "An AI-powered Chrome extension that generates relevant comments for LinkedIn posts",
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "alarms",
+    "unlimitedStorage"
   ],
  "host_permissions": [
-    "https://www.linkedin.com/*"
+    "https://www.linkedin.com/*",
+    "https://openrouter.ai/*"
   ],
   "background": {
     "service_worker": "src/background.js"

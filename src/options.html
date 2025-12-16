@@ -157,7 +157,10 @@
     <form id="optionsForm">
       <div class="form-group">
         <label for="apiKey">OpenRouter API Key:</label>
-        <input type="password" id="apiKey" placeholder="Enter your OpenRouter API key">
+        <div style="display: flex; align-items: center;">
+          <input type="password" id="apiKey" placeholder="Enter your OpenRouter API key" style="flex-grow: 1; margin-right: 10px;">
+          <div id="validationIndicator" style="min-width: 20px; height: 20px;"></div>
+        </div>
       </div>
       
       <button type="submit" id="saveButton" class="btn">Save API Key</button>
