@@ -340,6 +340,7 @@ class LinkedInAutoCommenter {
           // Try to get API key from background script
           const response = await chrome.runtime.sendMessage({ action: 'getApiKey' });
           if (response.success && response.apiKey) {
+            console.log('Content script received API key, length:', response.apiKey.length);
             this.apiKey = response.apiKey;
           } else {
             statusMessage.textContent = 'API key not configured. Visit extension options.';
@@ -366,6 +367,7 @@ class LinkedInAutoCommenter {
       // Generate comment
       try {
         const tone = toneSelector.value;
+        console.log('About to generate comment with tone:', tone);
         const comment = await this.generateComment(postContent, tone);
         
         if (comment) {
@@ -780,6 +782,7 @@ class LinkedInAutoCommenter {
   async generateComment(postContent, tone) {
     // Send message to background script to generate comment via API
     // The background script will handle retrieving the API key from storage
+    console.log('Sending generateComment request to background script with post content length:', postContent.length, 'and tone:', tone);
     return new Promise((resolve, reject) => {
       chrome.runtime.sendMessage({
         action: 'generateComment',
@@ -787,10 +790,12 @@ class LinkedInAutoCommenter {
         tone: tone
       }, (response) => {
         if (chrome.runtime.lastError) {
+          console.error('Chrome runtime error:', chrome.runtime.lastError);
           reject(new Error(chrome.runtime.lastError.message));
         } else if (response.success) {
           resolve(response.comment);
         } else {
+          console.error('Generate comment response error:', response.error);
           reject(new Error(response.error || 'Failed to generate comment'));
         }
       });

@@ -28,11 +28,21 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   
   // Function to validate API key format
-  function validateApiKeyFormat(apiKey) {
-    // OpenRouter API keys typically start with "sk-" and have a specific format
-    // Example: sk-or-v1- followed by alphanumeric characters
-    const apiKeyRegex = /^sk-[a-zA-Z0-9-]+$/;
-    return apiKeyRegex.test(apiKey);
+ function validateApiKeyFormat(apiKey) {
+    // Support multiple API key formats from different providers:
+    // - OpenAI: Starts with "sk-" followed by alphanumeric characters
+    // - OpenRouter: Starts with "sk-" followed by alphanumeric characters (e.g., sk-or-v1-...)
+    // - Anthropic: Starts with "sk-" followed by alphanumeric characters
+    // - Other providers may have different formats
+    const apiKeyRegex = /^sk-[a-zA-Z0-9_-]+$/;
+    
+    // Additional support for other potential API key formats:
+    // - Some providers may use different prefixes
+    // - Some may have different character sets
+    // For maximum compatibility while maintaining basic validation, we'll check for reasonable length and character set
+    const generalApiKeyRegex = /^[a-zA-Z0-9._-]{20,}$/; // At least 20 characters for general format, including common delimiters
+    
+    return apiKeyRegex.test(apiKey) || generalApiKeyRegex.test(apiKey);
   }
   
   // Function to validate and show indicator for API key format
@@ -80,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Validate API key format
     if (!validateApiKeyFormat(apiKey)) {
-      showStatus('Invalid API key format. API keys should start with "sk-" followed by alphanumeric characters.', 'error');
+      showStatus('Invalid API key format. API key must either start with "sk-" followed by alphanumeric characters and underscores/hyphens, or be at least 20 characters of alphanumeric characters, periods, underscores, and hyphens.', 'error');
       return;
     }
     
@@ -89,6 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
     saveButton.textContent = 'Saving...';
     
     try {
+      console.log('Sending API key to background script for saving, length:', apiKey.length);
       // Send message to background script to save the API key
       const response = await chrome.runtime.sendMessage({
         action: 'saveApiKey',
@@ -137,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Validate the API key format first
     if (!validateApiKeyFormat(testKey)) {
-      showStatus('Invalid API key format. API keys should start with "sk-" followed by alphanumeric characters.', 'error');
+      showStatus('Invalid API key format. API key must either start with "sk-" followed by alphanumeric characters and underscores/hyphens, or be at least 20 characters of alphanumeric characters, periods, underscores, and hyphens.', 'error');
       return;
     }
     
