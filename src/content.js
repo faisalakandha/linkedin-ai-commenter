@@ -59,7 +59,7 @@ class LinkedInAutoCommenter {
     this.setupContentScript();
   }
 
- setupContentScript() {
+  setupContentScript() {
     // Check if DOM is already loaded
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => {
@@ -391,78 +391,45 @@ class LinkedInAutoCommenter {
       }
     });
 
+    // UPDATED INSERT BUTTON EVENT LISTENER
     insertBtn.addEventListener('click', async () => {
-      // Find the comment textbox for this post and insert the comment
-      const commentBox = this.findCommentBox(postElement);
-      if (commentBox) {
-        // Clear the comment box first
-        commentBox.value = '';
+      statusMessage.textContent = 'Finding comment box...';
+      statusMessage.style.color = '#0077b5';
+      
+      try {
+        // First, try to open the comment section if it's not already open
+        const commentBox = await this.findOrOpenCommentBox(postElement, statusMessage);
         
-        // Set the value using the standard property and also the React-specific way
-        commentBox.value = commentOutput.value;
-        commentBox.focus();
-        
-        // Create and dispatch multiple events to ensure React picks up the change
-        const inputEvent = new Event('input', { bubbles: true });
-        const changeEvent = new Event('change', { bubbles: true });
-        const keyDownEvent = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'a', keyCode: 65 });
-        const keyUpEvent = new KeyboardEvent('keyup', { bubbles: true, cancelable: true, key: 'a', keyCode: 65 });
-
-        // Dispatch events to notify React of the change
-        commentBox.dispatchEvent(inputEvent);
-        commentBox.dispatchEvent(changeEvent);
-        commentBox.dispatchEvent(keyDownEvent);
-        commentBox.dispatchEvent(keyUpEvent);
-        
-        // Additional technique: simulate the change using Object.defineProperty to force React update
-        const nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-        nativeInputValueSetter.call(commentBox, commentOutput.value);
-        
-        // Dispatch another input event after using the setter
-        commentBox.dispatchEvent(inputEvent);
-        
-        // Additional events to trigger React updates
-        ['input', 'change', 'paste'].forEach(eventType => {
-          commentBox.dispatchEvent(new Event(eventType, { bubbles: true }));
-        });
-        
-        // Verify that the comment was properly inserted
-        const isInserted = await this.verifyCommentInsertion(commentBox, commentOutput.value);
-        
-        if (isInserted) {
-          statusMessage.textContent = 'Comment inserted successfully!';
-          statusMessage.style.color = '#28a745';
+        if (commentBox) {
+          statusMessage.textContent = 'Inserting comment...';
+          statusMessage.style.color = '#0077b5';
           
-          // Optionally, focus the comment box to make it clear where the comment was inserted
-          setTimeout(() => {
-            commentBox.focus();
-            // Move cursor to end of text
-            const textLength = commentBox.value.length;
-            commentBox.setSelectionRange(textLength, textLength);
-          }, 100);
-        } else {
-          statusMessage.textContent = 'Comment may not have been inserted properly';
-          statusMessage.style.color = '#ffc107'; // Warning color
+          // Insert the comment using multiple techniques
+          const success = await this.insertCommentText(commentBox, commentOutput.value);
           
-          // Try alternative insertion method
-          try {
-            // Use a different approach to set the value
-            commentBox.textContent = commentOutput.value;
-            commentBox.dispatchEvent(new Event('input', { bubbles: true }));
-            commentBox.dispatchEvent(new Event('change', { bubbles: true }));
+          if (success) {
+            statusMessage.textContent = 'Comment inserted successfully! ✓';
+            statusMessage.style.color = '#28a745';
             
-            // Check again if insertion worked with alternative method
-            const isInsertedAlt = await this.verifyCommentInsertion(commentBox, commentOutput.value);
-            if (isInsertedAlt) {
-              statusMessage.textContent = 'Comment inserted successfully!';
-              statusMessage.style.color = '#28a745';
-            }
-          } catch (error) {
-            console.error('Alternative insertion method failed:', error);
+            // Focus and position cursor at end
+            setTimeout(() => {
+              commentBox.focus();
+              const textLength = (commentBox.value || commentBox.textContent || '').length;
+              if (commentBox.setSelectionRange) {
+                commentBox.setSelectionRange(textLength, textLength);
+              }
+            }, 100);
+          } else {
+            statusMessage.textContent = 'Comment inserted, but please verify';
+            statusMessage.style.color = '#ffc107';
           }
+        } else {
+          statusMessage.textContent = 'Could not find or open comment section. Try clicking "Comment" first.';
+          statusMessage.style.color = '#dc3545';
         }
-      } else {
-        statusMessage.textContent = 'Could not find comment box';
+      } catch (error) {
+        console.error('Error inserting comment:', error);
+        statusMessage.textContent = 'Error: ' + error.message;
         statusMessage.style.color = '#dc3545';
       }
     });
@@ -656,127 +623,500 @@ class LinkedInAutoCommenter {
     return content.trim().substring(0, 2000); // Limit content length
   }
 
-  findCommentBox(postElement) {
-    // Find the comment textbox associated with this post
-    // Using more specific selectors for LinkedIn's current DOM structure
+  /**
+   * NEW METHOD: Find or open the comment box for a post
+   * This method will first look for an existing comment box,
+   * and if not found, will try to click the "Comment" button to open it
+   */
+  async findOrOpenCommentBox(postElement, statusMessage) {
+    console.log('=== Starting findOrOpenCommentBox ===');
+    console.log('Post element:', postElement);
     
-    // First, try to find comment box within the same post element
-    const selectors = [
-      'textarea[placeholder*="Comment" i]',          // Standard comment textarea
-      'textarea[aria-label*="Comment" i]',           // Aria-labeled comment textarea
-      'textarea[role="textbox"]',                    // Role-based textbox
-      '[data-test-id*="comment-box"]',               // Comment box with test ID
-      '[contenteditable="true"][data-placeholder*="Comment"]', // Content-editable comment fields
-      'div[contenteditable="true"][data-test-id*="comment"]', // Content-editable with test ID
-      '.share-create-comment__comment-box',          // Specific LinkedIn class for comment box
-      '.comments-comment-box__textarea',             // Another common LinkedIn comment class
-      'form[action*="comment"] textarea',            // Textarea inside comment forms
-      '.ql-editor',                                  // Quill editor (used by some LinkedIn comment systems)
-      'textarea[name*="comment"]',                   // Name-based selector
-      '[data-test="post-content-contextual-action"] textarea', // Contextual action textareas
-      'div[role="textbox"]',                         // Generic textbox role
-      'div[data-testid="contentEditable"]',          // Content editable divs
-      'div[data-testid="comments-comment-textarea"]', // Specific comment textarea
-      '.comments-comment-textarea__form-element'      // LinkedIn's comment textarea class
+    // Step 1: Check if comment box already exists
+    let commentBox = this.findExistingCommentBox(postElement);
+    if (commentBox) {
+      console.log('✓ Found existing comment box immediately');
+      return commentBox;
+    }
+    
+    // Step 2: Try to find and click the "Comment" button
+    statusMessage.textContent = 'Looking for Comment button...';
+    const commentButton = this.findCommentButton(postElement);
+    
+    if (commentButton) {
+      console.log('✓ Found comment button, attempting to click...');
+      statusMessage.textContent = 'Opening comment section...';
+      
+      // Try multiple click methods
+      try {
+        // Method 1: Direct click
+        commentButton.click();
+        console.log('Clicked button (method 1: direct click)');
+      } catch (e) {
+        console.log('Direct click failed, trying alternative methods');
+      }
+      
+      // Method 2: Dispatch click event
+      try {
+        const clickEvent = new MouseEvent('click', {
+          view: window,
+          bubbles: true,
+          cancelable: true
+        });
+        commentButton.dispatchEvent(clickEvent);
+        console.log('Clicked button (method 2: MouseEvent)');
+      } catch (e) {
+        console.log('MouseEvent click failed');
+      }
+      
+      // Method 3: Focus and then click
+      try {
+        commentButton.focus();
+        await this.sleep(100);
+        commentButton.click();
+        console.log('Clicked button (method 3: focus + click)');
+      } catch (e) {
+        console.log('Focus + click failed');
+      }
+      
+      // Wait for comment box to appear with multiple retry attempts
+      console.log('Waiting for comment box to appear...');
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await this.sleep(400); // Increased wait time to 400ms
+        
+        commentBox = this.findExistingCommentBox(postElement);
+        if (commentBox) {
+          console.log(`✓ Comment box appeared after ${attempt + 1} attempts (${(attempt + 1) * 400}ms)`);
+          statusMessage.textContent = 'Comment box found!';
+          // Wait a bit more to ensure it's fully rendered and interactive
+          await this.sleep(300);
+          return commentBox;
+        }
+        
+        console.log(`Attempt ${attempt + 1}/10: Comment box not found yet...`);
+      }
+      
+      console.log('✗ Comment box did not appear after clicking button and waiting');
+    } else {
+      console.log('✗ Could not find comment button');
+      statusMessage.textContent = 'Comment button not found...';
+    }
+    
+    // Step 3: Maybe the comment box exists but we couldn't find it
+    // Try scrolling the post into view and searching again
+    console.log('Attempting to scroll post into view...');
+    postElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    await this.sleep(500);
+    
+    commentBox = this.findExistingCommentBox(postElement);
+    if (commentBox) {
+      console.log('✓ Found comment box after scrolling');
+      return commentBox;
+    }
+    
+    // Step 4: Last resort - look for any nearby comment box
+    console.log('Last resort: searching for nearby comment box...');
+    const nearbyBox = this.findNearbyCommentBox(postElement);
+    if (nearbyBox) {
+      console.log('✓ Found nearby comment box');
+      return nearbyBox;
+    }
+    
+    console.log('✗ All methods failed to find or open comment box');
+    return null;
+  }
+
+  /**
+   * NEW METHOD: Find the "Comment" button for a post
+   */
+  findCommentButton(postElement) {
+    console.log('Searching for comment button in post...');
+    
+    const buttonSelectors = [
+      // LinkedIn's comment button selectors - most specific first
+      'button[aria-label*="Comment" i]',
+      'button[data-control-name*="comment"]',
+      '[role="button"][aria-label*="Comment" i]',
+      '.social-actions-button[aria-label*="Comment" i]',
+      '.comment-button',
+      'button.react-button__trigger[aria-label*="Comment"]',
+      'button[data-test-modal-id*="comment"]',
+      'button.social-actions-button--comment',
+      '.feed-shared-social-action-bar button[aria-label*="Comment"]',
+      '[data-control-name="like_comment_toggle"] button',
+      // Add more generic selectors
+      'button.social-details-social-counts__reactions',
+      'button[type="button"]',
+      'button',
+      '[role="button"]',
+      'span[role="button"]',
+      'div[role="button"]',
     ];
     
-    // Search within the post element first
-    for (const selector of selectors) {
-      const element = postElement.querySelector(selector);
-      if (element && !element.disabled && element.offsetParent !== null) {
-        // Additional check to ensure this is a valid comment input
-        if (this.isValidCommentBox(element)) {
-          return element;
+    // First try: search within post element
+    for (const selector of buttonSelectors) {
+      try {
+        const buttons = postElement.querySelectorAll(selector);
+        console.log(`Found ${buttons.length} buttons matching selector: ${selector}`);
+        
+        for (const button of buttons) {
+          const text = (button.textContent || '').toLowerCase().trim();
+          const ariaLabel = (button.getAttribute('aria-label') || '').toLowerCase();
+          const title = (button.getAttribute('title') || '').toLowerCase();
+          const dataControlName = (button.getAttribute('data-control-name') || '').toLowerCase();
+          
+          console.log(`Checking button - text: "${text.substring(0, 30)}", aria: "${ariaLabel}", title: "${title}"`);
+          
+          // Check if this button is related to commenting
+          if (text.includes('comment') || 
+              ariaLabel.includes('comment') || 
+              title.includes('comment') ||
+              dataControlName.includes('comment') ||
+              // Also check for common comment icon patterns
+              text.match(/^\d+\s*comment/i) || // "5 comments"
+              button.querySelector('svg') && text === 'comment') {
+            
+            // Make sure it's visible and not disabled
+            if (button.offsetParent !== null && !button.disabled) {
+              console.log('✓ Found valid comment button!', button);
+              return button;
+            } else {
+              console.log('✗ Button found but not visible/enabled');
+            }
+          }
         }
+      } catch (e) {
+        console.warn('Error with selector:', selector, e);
       }
     }
     
-    // If not found within the post, expand search to nearby elements
-    // Look for comment boxes in parent elements or siblings
-    let currentElement = postElement;
-    let searchDepth = 0;
-    const maxSearchDepth = 3; // Reduced search depth to avoid performance issues
+    // Second try: look in social action bars specifically
+    const socialActionBars = postElement.querySelectorAll(
+      '.feed-shared-social-action-bar, .social-actions, .feed-shared-social-actions, [data-test-id="social-actions"]'
+    );
     
-    while (currentElement && currentElement.parentElement && searchDepth < maxSearchDepth) {
-      currentElement = currentElement.parentElement;
-      searchDepth++;
+    console.log(`Found ${socialActionBars.length} social action bars`);
+    
+    for (const bar of socialActionBars) {
+      const allButtons = bar.querySelectorAll('button, [role="button"]');
+      console.log(`Checking ${allButtons.length} buttons in social action bar`);
       
-      // Look for comment elements near this parent
-      const nearbyCommentBoxes = Array.from(currentElement.querySelectorAll(selectors.join(', '))).slice(0, 10); // Limit search results
-      for (const element of nearbyCommentBoxes) {
-        // Check if this comment box is close to our post element
-        if (this.isCommentBoxForPost(element, postElement) &&
-            !element.disabled &&
-            element.offsetParent !== null &&
-            this.isValidCommentBox(element)) {
-          return element;
+      for (const button of allButtons) {
+        const text = (button.textContent || '').toLowerCase().trim();
+        const ariaLabel = (button.getAttribute('aria-label') || '').toLowerCase();
+        
+        // More lenient matching
+        if (text.includes('comment') || ariaLabel.includes('comment')) {
+          if (button.offsetParent !== null && !button.disabled) {
+            console.log('✓ Found comment button in social action bar!', button);
+            return button;
+          }
         }
       }
     }
     
-    // As a last resort, look for any visible comment box that might be associated with the post
-    // Limit the number of elements to check to prevent performance issues
-    const allCommentBoxes = Array.from(document.querySelectorAll(selectors.join(', '))).slice(0, 20); // Limit to first 20 matches
-    for (const element of allCommentBoxes) {
-      if (!element.disabled &&
-          element.offsetParent !== null &&
-          this.isValidCommentBox(element) &&
-          this.isCommentBoxForPost(element, postElement)) {
-        return element;
+    // Third try: find buttons with comment icons (SVG-based detection)
+    const allButtons = postElement.querySelectorAll('button, [role="button"]');
+    console.log(`Final attempt: checking ${allButtons.length} total buttons for comment indicators`);
+    
+    for (const button of allButtons) {
+      // Check if button has SVG that might be a comment icon
+      const svg = button.querySelector('svg');
+      if (svg) {
+        const svgClass = svg.getAttribute('class') || '';
+        const svgDataIcon = svg.getAttribute('data-icon') || '';
+        const useHref = button.querySelector('use')?.getAttribute('href') || '';
+        
+        if (svgClass.includes('comment') || 
+            svgDataIcon.includes('comment') || 
+            useHref.includes('comment')) {
+          if (button.offsetParent !== null && !button.disabled) {
+            console.log('✓ Found comment button via SVG detection!', button);
+            return button;
+          }
+        }
       }
     }
     
+    console.log('✗ Could not find comment button after exhaustive search');
     return null;
- }
-  
-  // Helper function to validate if an element is a valid comment box
+  }
+
+  /**
+   * NEW METHOD: Find an existing comment box within or near the post
+   */
+  findExistingCommentBox(postElement) {
+    console.log('Searching for existing comment box...');
+    
+    const selectors = [
+      // Textarea selectors - most common
+      'textarea[placeholder*="comment" i]',
+      'textarea[placeholder*="Add a comment" i]',
+      'textarea[aria-label*="comment" i]',
+      'textarea[name*="comment"]',
+      'textarea.comments-comment-texteditor',
+      'textarea',
+      
+      // Content-editable selectors
+      'div[contenteditable="true"][role="textbox"]',
+      'div[contenteditable="true"][data-placeholder*="comment" i]',
+      'div[contenteditable="true"][aria-label*="comment" i]',
+      '[contenteditable="true"].ql-editor',
+      'div[contenteditable="true"]',
+      
+      // LinkedIn-specific selectors
+      '.comments-comment-box__form textarea',
+      '.comments-comment-box textarea',
+      '.comments-comment-texteditor',
+      '[data-testid*="comment"] textarea',
+      '[data-testid*="comment"] [contenteditable="true"]',
+      '.comments-comment-box__form div[contenteditable="true"]',
+      
+      // Generic fallback
+      'textarea[role="textbox"]',
+      'div[role="textbox"][contenteditable="true"]',
+      'div[role="textbox"]',
+    ];
+    
+    // Search within the post element and its nearby siblings
+    const searchRoots = [
+      postElement,
+      postElement.parentElement,
+      postElement.parentElement?.parentElement,
+      postElement.closest('.feed-shared-update-v2'),
+      postElement.closest('[data-id]'),
+    ].filter(Boolean);
+    
+    console.log(`Searching in ${searchRoots.length} root elements`);
+    
+    for (const root of searchRoots) {
+      for (const selector of selectors) {
+        try {
+          const elements = root.querySelectorAll(selector);
+          
+          if (elements.length > 0) {
+            console.log(`Found ${elements.length} elements matching: ${selector}`);
+          }
+          
+          for (const element of elements) {
+            // Log details about each element found
+            const tag = element.tagName.toLowerCase();
+            const placeholder = element.getAttribute('placeholder') || '';
+            const ariaLabel = element.getAttribute('aria-label') || '';
+            
+            console.log(`Checking element: ${tag}, placeholder: "${placeholder}", aria: "${ariaLabel}"`);
+            
+            if (this.isValidCommentBox(element)) {
+              // Additional check: make sure this isn't too far from our post
+              const distance = this.getVerticalDistance(postElement, element);
+              console.log(`Element is ${distance}px away from post`);
+              
+              if (distance < window.innerHeight * 1.5) { // Increased tolerance
+                console.log('✓ Found valid comment box!');
+                return element;
+              } else {
+                console.log('✗ Element too far from post');
+              }
+            } else {
+              console.log('✗ Element failed validation');
+            }
+          }
+        } catch (e) {
+          console.warn('Invalid selector:', selector, e);
+        }
+      }
+    }
+    
+    console.log('✗ No existing comment box found');
+    return null;
+  }
+
+  /**
+   * NEW METHOD: Find any nearby comment box as a last resort
+   */
+  findNearbyCommentBox(postElement) {
+    // Get all potential comment boxes on the page
+    const allInputs = Array.from(document.querySelectorAll(
+      'textarea, div[contenteditable="true"], input[type="text"]'
+    ));
+    
+    const postRect = postElement.getBoundingClientRect();
+    let closestBox = null;
+    let closestDistance = Infinity;
+    
+    for (const input of allInputs) {
+      if (!this.isValidCommentBox(input)) continue;
+      
+      // Check if this looks like a comment box
+      const placeholder = (input.getAttribute('placeholder') || '').toLowerCase();
+      const ariaLabel = (input.getAttribute('aria-label') || '').toLowerCase();
+      
+      if (!placeholder.includes('comment') && !ariaLabel.includes('comment')) {
+        continue;
+      }
+      
+      // Calculate distance
+      const inputRect = input.getBoundingClientRect();
+      const distance = Math.abs(postRect.bottom - inputRect.top);
+      
+      if (distance < closestDistance && distance < window.innerHeight * 0.5) {
+        closestDistance = distance;
+        closestBox = input;
+      }
+    }
+    
+    return closestBox;
+  }
+
+  /**
+   * NEW METHOD: Insert comment text into the comment box using multiple techniques
+   */
+  async insertCommentText(commentBox, text) {
+    console.log('Inserting text into comment box...');
+    
+    // Technique 1: Focus first
+    commentBox.focus();
+    await this.sleep(100);
+    
+    // Technique 2: Clear existing content
+    if (commentBox.tagName === 'TEXTAREA' || commentBox.tagName === 'INPUT') {
+      commentBox.value = '';
+    } else {
+      commentBox.textContent = '';
+      commentBox.innerText = '';
+    }
+    
+    // Technique 3: Set value using native setter (for React)
+    try {
+      const nativeSetters = [
+        Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value'),
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value'),
+      ].filter(Boolean);
+      
+      for (const descriptor of nativeSetters) {
+        if (descriptor && descriptor.set) {
+          descriptor.set.call(commentBox, text);
+        }
+      }
+    } catch (e) {
+      console.warn('Native setter failed:', e);
+    }
+    
+    // Technique 4: Set value directly
+    if (commentBox.tagName === 'TEXTAREA' || commentBox.tagName === 'INPUT') {
+      commentBox.value = text;
+    } else {
+      commentBox.textContent = text;
+      commentBox.innerText = text;
+    }
+    
+    // Technique 5: Dispatch comprehensive events
+    const events = [
+      new Event('focus', { bubbles: true }),
+      new Event('input', { bubbles: true, cancelable: true }),
+      new Event('change', { bubbles: true }),
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'a' }),
+      new KeyboardEvent('keypress', { bubbles: true, cancelable: true, key: 'a' }),
+      new KeyboardEvent('keyup', { bubbles: true, cancelable: true, key: 'a' }),
+      new InputEvent('input', { bubbles: true, cancelable: true, inputType: 'insertText', data: text }),
+      new Event('paste', { bubbles: true }),
+    ];
+    
+    for (const event of events) {
+      commentBox.dispatchEvent(event);
+    }
+    
+    // Technique 6: Trigger React's onChange manually
+    await this.sleep(50);
+    commentBox.dispatchEvent(new Event('input', { bubbles: true }));
+    
+    // Wait and verify
+    await this.sleep(200);
+    
+    const currentValue = commentBox.value || commentBox.textContent || commentBox.innerText || '';
+    const success = currentValue.includes(text.substring(0, 20));
+    
+    console.log('Insert success:', success, 'Current value length:', currentValue.length);
+    return success;
+  }
+
+  /**
+   * NEW METHOD: Get vertical distance between two elements
+   */
+  getVerticalDistance(element1, element2) {
+    const rect1 = element1.getBoundingClientRect();
+    const rect2 = element2.getBoundingClientRect();
+    return Math.abs(rect1.top - rect2.top);
+  }
+
+  /**
+   * NEW METHOD: Sleep utility function
+   */
+  sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  // UPDATED METHOD: More permissive validation
   isValidCommentBox(element) {
-    // Check if element is visible and interactable
-    const computedStyle = window.getComputedStyle(element);
-    if (computedStyle.display === 'none' || computedStyle.visibility === 'hidden') {
+    if (!element) {
+      console.log('Validation failed: element is null');
       return false;
     }
     
-    // Check if element is within a hidden container
-    let parent = element.parentElement;
-    while (parent) {
-      const parentStyle = window.getComputedStyle(parent);
-      if (parentStyle.display === 'none' || parentStyle.visibility === 'hidden') {
+    // Check if element is visible
+    try {
+      const computedStyle = window.getComputedStyle(element);
+      if (computedStyle.display === 'none') {
+        console.log('Validation failed: display is none');
         return false;
       }
-      parent = parent.parentElement;
+      if (computedStyle.visibility === 'hidden') {
+        console.log('Validation failed: visibility is hidden');
+        return false;
+      }
+    } catch (e) {
+      console.log('Style check failed:', e);
     }
     
-    // Check if element is a textarea or contenteditable
-    const isTextarea = element.tagName.toLowerCase() === 'textarea';
-    const isContentEditable = element.hasAttribute('contenteditable');
-    const isInput = element.tagName.toLowerCase() === 'input';
+    // Check if element has minimal size (not hidden with size 0)
+    try {
+      const rect = element.getBoundingClientRect();
+      if (rect.width < 30 || rect.height < 15) { // More lenient size requirements
+        console.log(`Validation failed: size too small (${rect.width}x${rect.height})`);
+        return false;
+      }
+    } catch (e) {
+      console.log('Size check failed:', e);
+    }
     
-    return (isTextarea || isContentEditable || isInput) && !element.readOnly;
-  }
-
-  // Helper function to determine if a comment box is associated with a specific post
-  isCommentBoxForPost(commentBox, postElement) {
-    // Calculate distance between elements in the DOM tree
-    const postRect = postElement.getBoundingClientRect();
-    const boxRect = commentBox.getBoundingClientRect();
+    // Check if it's an editable element
+    const tagName = element.tagName ? element.tagName.toUpperCase() : '';
+    const isTextarea = tagName === 'TEXTAREA';
+    const isInput = tagName === 'INPUT';
+    const isContentEditable = element.contentEditable === 'true' || element.getAttribute('contenteditable') === 'true';
+    const hasRole = element.getAttribute('role') === 'textbox';
     
-    // Check if elements are on the same screen (roughly)
-    return Math.abs(postRect.top - boxRect.top) < window.innerHeight;
-  }
-  
-  // Function to verify that comment was properly inserted
-  verifyCommentInsertion(commentBox, expectedComment) {
-    // Wait a short time to allow for React updates
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        // Check if the value matches what we expect
-        const actualValue = commentBox.value || commentBox.textContent || '';
-        const isInserted = actualValue.includes(expectedComment.substring(0, Math.min(20, expectedComment.length)));
-        
-        resolve(isInserted);
-      }, 200); // Wait 200ms for potential React updates
-    });
+    console.log(`Element type check: ${tagName}, contentEditable: ${element.contentEditable}, role: ${element.getAttribute('role')}`);
+    
+    if (!isTextarea && !isInput && !isContentEditable && !hasRole) {
+      console.log('Validation failed: not an editable element');
+      return false;
+    }
+    
+    // Check if it's not disabled or readonly (but be lenient)
+    if (element.disabled) {
+      console.log('Validation failed: element is disabled');
+      return false;
+    }
+    
+    // Don't strictly check readonly for contenteditable elements
+    if ((isTextarea || isInput) && element.readOnly) {
+      console.log('Validation failed: element is readonly');
+      return false;
+    }
+    
+    console.log('✓ Element passed all validation checks');
+    return true;
   }
 
   async generateComment(postContent, tone) {
